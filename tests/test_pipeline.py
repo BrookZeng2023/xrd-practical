@@ -4,17 +4,21 @@ from pathlib import Path
 
 import pytest
 
-from xrd_practical.adapters.synthetic import simulate_powder, simulate_scan, write_xy
+from xrd_practical.adapters import gsas_env
+from xrd_practical.adapters.synthetic import simulate_powder, simulate_scan, write_xrdml, write_xy
 from xrd_practical.interfaces.cli import main
-from xrd_practical.interfaces.wiring import DEFAULT_REFS
+from xrd_practical.interfaces.wiring import DEFAULT_REFS, gsas_ready
+
+needs_gsas = pytest.mark.skipif(not gsas_ready(), reason="GSAS-II not installed (run `xrdp setup`)")
 
 
-def _gsas_available() -> bool:
-    try:
-        import GSASII.GSASIIscriptable  # noqa: F401
-    except ImportError:
-        return False
-    return True
+@pytest.fixture
+def no_gsas(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    def boom() -> None:
+        raise ImportError("GSASII")
+
+    monkeypatch.setattr(gsas_env, "_import", boom)
+    monkeypatch.setenv("XRDP_HOME", str(tmp_path / "empty-home"))
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +47,7 @@ def test_run_without_rietveld(data: Path, tmp_path: Path) -> None:
 
 
 @pytest.mark.gsas
-@pytest.mark.skipif(not _gsas_available(), reason="GSAS-II not installed")
+@needs_gsas
 def test_rietveld_recovers_weight_fractions(data: Path, tmp_path: Path) -> None:
     from xrd_practical.adapters.pattern_io import TextPatternReader
     from xrd_practical.adapters.rietveld import GsasRefiner
@@ -63,17 +67,32 @@ def test_cli_missing_input_exits_nonzero(tmp_path: Path, capsys: pytest.CaptureF
     assert "no such file" in capsys.readouterr().err
 
 
-def test_cli_without_gsas_explains_install(
-    monkeypatch: pytest.MonkeyPatch, data: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    import xrd_practical.adapters.rietveld as rv
+@pytest.mark.usefixtures("no_gsas")
+def test_run_without_gsas_skips_rietveld(data: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["run", str(data), "--out", str(tmp_path / "o")]) == 0
+    assert "Rietveld skipped" in capsys.readouterr().err
+    assert (tmp_path / "o" / "summary.md").exists()
 
-    def boom(name: str) -> None:
-        raise ImportError(name)
 
-    monkeypatch.setattr(rv.importlib, "import_module", boom)
-    assert main(["run", str(data), "--out", str(tmp_path)]) == 2
-    assert "GSAS-II is not installed" in capsys.readouterr().err
+@pytest.mark.usefixtures("no_gsas")
+def test_instrument_file_without_gsas_points_to_setup(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write_xrdml(simulate_powder({DEFAULT_REFS / "NaCl.cif": 1.0}), tmp_path / "s.xrdml")
+    assert main(["run", str(tmp_path / "s.xrdml"), "--out", str(tmp_path / "o")]) == 1
+    assert "xrdp setup" in capsys.readouterr().err
+
+
+@pytest.mark.gsas
+@needs_gsas
+def test_gsas_reader_matches_text_reader(tmp_path: Path) -> None:
+    from xrd_practical.adapters.gsas_reader import GsasPatternReader
+    from xrd_practical.adapters.pattern_io import TextPatternReader
+
+    mix = simulate_powder({DEFAULT_REFS / "NaCl.cif": 1.0})
+    write_xy(mix, tmp_path / "s.xy")
+    write_xrdml(mix, tmp_path / "s.xrdml")
+    a, b = TextPatternReader().read(tmp_path / "s.xy"), GsasPatternReader().read(tmp_path / "s.xrdml")
+    assert b.two_theta == pytest.approx(a.two_theta, abs=1e-3)
+    assert b.counts == pytest.approx(a.counts, rel=1e-3, abs=1)
 
 
 def test_cli_bad_file_is_reported(tmp_path: Path) -> None:

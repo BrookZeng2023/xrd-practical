@@ -1,20 +1,14 @@
 """Rietveld refinement and weight fractions via the GSAS-II scripting API."""
 
-import importlib
+import contextlib
 from collections.abc import Sequence
 from pathlib import Path
-from types import ModuleType
 
 import numpy as np
 
+from xrd_practical.adapters.gsas_env import load_gsas
 from xrd_practical.adapters.report_out.plots import plot_rietveld
 from xrd_practical.domain.models import Pattern, Quantity
-
-INSTALL_HINT = (
-    "GSAS-II is not installed in this environment. Build it with gfortran and install it, e.g.\n"
-    "  git clone https://github.com/AdvancedPhotonSource/GSAS-II && uv pip install ./GSAS-II\n"
-    "Other analysis steps do not need it; use --no-rietveld to skip refinement."
-)
 
 # Refinement ladder: each step adds parameters on top of the previous ones.
 STEPS: tuple[dict, ...] = (
@@ -24,31 +18,27 @@ STEPS: tuple[dict, ...] = (
 )
 
 
-class GsasUnavailable(RuntimeError):
-    pass
-
-
-def load_gsas() -> ModuleType:
-    try:
-        return importlib.import_module("GSASII.GSASIIscriptable")
-    except ImportError as exc:
-        raise GsasUnavailable(INSTALL_HINT) from exc
-
-
 class GsasRefiner:
     """Multi-phase Rietveld fit of a powder pattern against CIF files in `refs_dir`."""
 
     def __init__(self, refs_dir: Path, instprm: Path):
         if not instprm.exists():
             raise FileNotFoundError(f"instrument parameter file not found: {instprm}")
-        self._refs = refs_dir
-        self._instprm = instprm
+        self._refs = refs_dir.resolve()
+        self._instprm = instprm.resolve()
 
     def refine(self, pattern: Pattern, phases: Sequence[str], workdir: Path) -> tuple[list[Quantity], float]:
+        """Runs GSAS-II inside workdir (its Fortran scratch files land there), console output to gsas2.log."""
+        workdir = workdir.resolve()
+        workdir.mkdir(parents=True, exist_ok=True)
+        log = (workdir / "gsas2.log").open("w", encoding="utf-8")
+        with log, contextlib.redirect_stdout(log), contextlib.chdir(workdir):
+            return self._refine(pattern, phases, workdir)
+
+    def _refine(self, pattern: Pattern, phases: Sequence[str], workdir: Path) -> tuple[list[Quantity], float]:
         if not phases:
             raise ValueError("Rietveld needs at least one phase")
         g2 = load_gsas()
-        workdir.mkdir(parents=True, exist_ok=True)
         data = workdir / f"{pattern.name}.xye"
         sigma = np.sqrt(np.clip(pattern.counts, 1, None))
         np.savetxt(data, np.column_stack([pattern.two_theta, pattern.counts, sigma]), fmt="%.5f")
@@ -59,6 +49,7 @@ class GsasRefiner:
             if not cif.exists():
                 raise FileNotFoundError(f"no reference CIF for phase {name!r} in {self._refs}")
             proj.add_phase(str(cif), phasename=name, histograms=[hist])
+        hist.data["Sample Parameters"]["Scale"][1] = False  # phase fractions carry the scale
         proj.set_Controls("cycles", 10)
         for phase in proj.phases():
             phase.set_HAP_refinements({"Scale": True}, histograms=[hist])
@@ -66,7 +57,8 @@ class GsasRefiner:
             proj.do_refinements([step])
         wr = float(hist.get_wR())
         x, yobs, ycalc = (np.asarray(hist.getdata(k)) for k in ("x", "yobs", "ycalc"))
-        plot_rietveld(x, yobs, ycalc, f"{pattern.name}: Rietveld fit, wR = {wr:.1f} %", workdir / "rietveld_fit.png")
+        refl = {name: [float(t) for t in hist.reflections()[name]["RefList"][:, 5]] for name in phases}
+        plot_rietveld(x, yobs, ycalc, refl, pattern.name, wr, workdir / "rietveld_fit.png")
         return _quantities(hist.ComputeMassFracs(), phases), wr
 
 

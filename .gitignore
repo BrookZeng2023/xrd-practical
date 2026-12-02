@@ -12,3 +12,4 @@ out/
 *.bak*
 .DS_Store
 .import_linter_cache/
+fort.*

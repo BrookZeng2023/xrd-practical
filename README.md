@@ -2,67 +2,101 @@
 
 [English](README.en.md) | 中文
 
-碱金属卤化物（LiF、NaCl、KCl、RbCl）XRD 实验的一键分析：数据放进文件夹，跑一条命令，出峰位、晶格常数、物相、RIR 与 Rietveld 质量分数、图和表。
+把衍射仪导出的数据放进一个文件夹，双击一下，就能拿到峰位、晶格常数、物相、含量、图和表。不需要会写代码。
 
 ```mermaid
 flowchart LR
-    D[("数据文件夹<br/>.xy / .csv")] --> C{2θ 跨度}
-    C -- "< 10°" --> S["单晶峰扫描<br/>lmfit 拟合"]
-    C -- "≥ 10°" --> P["粉末图谱<br/>寻峰 + 物相匹配"]
-    S --> A["2θ · FWHM · a ± Δa"]
-    P --> R["RIR 半定量"]
-    P --> G["GSAS-II Rietveld"]
-    A & R & G --> O[("summary.md · CSV · JSON · PNG")]
+    A["① 安装<br/>复制一行命令"] --> B["② 双击桌面<br/>「XRD 分析」"] --> C["③ 选数据文件夹"] --> D["④ 结果文件夹<br/>自动打开"]
 ```
 
-## 快速开始
+## ① 安装（只做一次，约 5 分钟）
 
-```bash
-uv sync
-xrdp demo --out demo-data          # 生成已知答案的模拟数据
-xrdp run demo-data --out results   # 一键分析
+**Mac**：打开「终端」（启动台搜 "终端"），粘贴下面这行，回车。
+
+```sh
+curl -LsSf https://raw.githubusercontent.com/BrookZeng2023/xrd-practical/main/install.sh | sh
 ```
 
-## 输出示例
+**Windows**：开始菜单搜 "PowerShell"，打开后粘贴下面这行，回车。
 
-下图来自 `xrdp demo`：LiF:NaCl = 30:70 的模拟粉末，加一条 11 点的 LiF (002) 扫描。
+```powershell
+powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/BrookZeng2023/xrd-practical/main/install.ps1 | iex"
+```
 
-| 单晶峰扫描 → 晶格常数 | 物相鉴定 |
+它会自动下载并装好全部组件，都装在你自己的用户目录里。Windows 上装 QualX3 时可能弹出一次系统授权窗口（VC++ 运行库），点「是」即可。
+
+```mermaid
+flowchart LR
+    I(["安装命令"]) --> P["Python 与本软件"]
+    I --> G["GSAS-II<br/>Rietveld 精修"]
+    I --> Q["QualX3<br/>物相检索"]
+    I --> C["COD 数据库<br/>约 320 MB"]
+    I --> S["桌面图标<br/>「XRD 分析」"]
+```
+
+看到 `Setup complete.` 就装好了。
+
+## ② 分析数据
+
+1. 把仪器导出的数据文件放进同一个文件夹。
+2. 双击桌面上的 **「XRD 分析」**，选这个文件夹。
+3. 等进度结束，结果文件夹会自动打开（就在数据文件夹里的 `xrdp-results`）。
+
+**能直接读的格式**
+
+| 来源 | 扩展名 |
+|---|---|
+| 通用文本 | `.xy` `.xye` `.csv` `.txt` `.dat` |
+| PANalytical | `.xrdml` |
+| Bruker | `.raw` `.brml` |
+| Rigaku | `.ras` `.rasx` |
+| GSAS / Topas / Fit2D | `.fxye` `.gsa` `.gss` `.gda` `.chi` |
+
+**小技巧**：单晶峰扫描的文件名里写上晶面，比如 `LiF_002.xy`，就会自动算出晶格常数。
+
+## ③ 你会得到什么
+
+下图来自自带的模拟数据（LiF : NaCl = 30 : 70，加一条 LiF (002) 单晶扫描），答案已知，可以用来对照。
+
+| 单晶峰拟合 → 晶格常数 | 物相鉴定 |
 |---|---|
 | ![峰拟合](docs/images/scan_fit.png) | ![物相](docs/images/phase_id.png) |
 
 ![Rietveld 精修](docs/images/rietveld_fit.png)
 
-| 物相 | 真值 wt% | RIR wt% | Rietveld wt% |
+| 物相 | 真值 wt% | RIR 半定量 | Rietveld 精修 |
 |---|---|---|---|
 | LiF | 30 | 27.1 | 31.3 ± 0.5 |
 | NaCl | 70 | 72.9 | 68.7 ± 0.5 |
 
-LiF (002)：2θ = 44.950°，a = 4.030 ± 0.026 Å。
-
-## 命令
-
-| 命令 | 作用 |
-|---|---|
-| `xrdp run <文件夹> --out <目录>` | 全部分析 |
-| `xrdp run … --no-rietveld` | 不用 GSAS-II |
-| `xrdp predict 4.03 204 --surface 001` | 预测 2θ 和偏角 |
-| `xrdp search a.xy Li Na K Rb F Cl` | QualX3 + COD 候选检索 |
-
-文件名带晶面（`LiF_002.xy`）时自动算晶格常数。
-
-## Rietveld 需要 GSAS-II
-
-```bash
-brew install gcc                    # Linux: apt install gfortran
-git clone https://github.com/AdvancedPhotonSource/GSAS-II
-uv pip install ./GSAS-II
+```mermaid
+flowchart LR
+    R[("xrdp-results")] --> M["summary.md<br/>汇总表"]
+    R --> F["figures/<br/>300 dpi 图"]
+    R --> T["scans.csv · phases.csv<br/>可用 Excel 打开"]
+    R --> V["rietveld/<br/>GSAS-II 工程与拟合图"]
 ```
 
-## 注意
+## 需要注意
 
-- `cu_ka_lab.instprm` 是通用起始值，未针对具体仪器标定。
-- RIR 是半定量，误差约 ±10%（相对）。
-- 方法细节、参考结构来源、开发说明见 [English README](README.en.md)。
+- 自带的仪器参数 `cu_ka_lab.instprm` 是通用起始值，没有针对某台仪器标定。
+- RIR 是半定量，相对误差约 ±10%；Rietveld 更准。
+- 自带的参考结构只有 LiF、NaCl、KCl、RbCl 和刚玉。其他物质需要另外提供 CIF（见英文说明）。
 
-MIT 许可。GSAS-II、QualX3 为独立程序，本仓库不分发。
+## 引用
+
+本软件只负责把下面这些工具串起来。用到结果时，请引用对应的原始工作：
+
+| 工具 | 用途 | 引用 |
+|---|---|---|
+| GSAS-II | Rietveld 精修、读取仪器格式 | Toby, B. H. & Von Dreele, R. B. (2013). *J. Appl. Cryst.* **46**, 544–549. [doi:10.1107/S0021889813003531](https://doi.org/10.1107/S0021889813003531) |
+| QualX | 物相检索 | Altomare, A. et al. (2015). *J. Appl. Cryst.* **48**, 598–603. [doi:10.1107/S1600576715002319](https://doi.org/10.1107/S1600576715002319) |
+| COD | 参考数据库 | Gražulis, S. et al. (2012). *Nucleic Acids Res.* **40**, D420–D427. [doi:10.1093/nar/gkr900](https://doi.org/10.1093/nar/gkr900) |
+| QualX 版 COD 库 | QualX 用的数据库文件 | Cuocci, C., Moliterni, A. & Altomare, A. (2026). Zenodo. [doi:10.5281/zenodo.23297506](https://doi.org/10.5281/zenodo.23297506) |
+| pymatgen | 计算参考图谱与 I/Ic | Ong, S. P. et al. (2013). *Comput. Mater. Sci.* **68**, 314–319. [doi:10.1016/j.commatsci.2012.10.028](https://doi.org/10.1016/j.commatsci.2012.10.028) |
+| lmfit | 单晶峰拟合 | Newville, M. et al. lmfit-py. [doi:10.5281/zenodo.11813](https://doi.org/10.5281/zenodo.11813) |
+| pybaselines | 背景扣除 | Erb, D. pybaselines. [doi:10.5281/zenodo.5608581](https://doi.org/10.5281/zenodo.5608581) |
+
+## 许可
+
+本软件采用 MIT 许可。GSAS-II（Argonne 开源许可）、QualX3（GPL-3.0）和 COD 数据库（CC BY 4.0）都是独立作品，安装时从它们的官方发布地址下载，本仓库不包含它们的代码或数据。

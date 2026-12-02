@@ -68,3 +68,38 @@ def simulate_scan(
 def write_xy(pattern: Pattern, path: Path) -> Path:
     np.savetxt(path, np.column_stack([pattern.two_theta, pattern.counts]), fmt="%.4f", header="2theta counts")
     return path
+
+
+XRDML = """<?xml version="1.0" encoding="UTF-8"?>
+<xrdMeasurements xmlns="http://www.xrdml.com/XRDMeasurement/1.5" status="Completed">
+  <comment><entry>synthetic pattern written by xrd-practical</entry></comment>
+  <sample type="To be analyzed"><id>{name}</id><name>{name}</name></sample>
+  <xrdMeasurement measurementType="Scan" status="Completed">
+    <usedWavelength intended="K-Alpha 1">
+      <kAlpha1 unit="Angstrom">1.5405980</kAlpha1><kAlpha2 unit="Angstrom">1.5444260</kAlpha2>
+      <kBeta unit="Angstrom">1.3922500</kBeta><ratioKAlpha2KAlpha1>0.5000</ratioKAlpha2KAlpha1>
+    </usedWavelength>
+    <incidentBeamPath><radius unit="mm">240.00</radius>
+      <xRayTube><tension unit="kV">40</tension><current unit="mA">40</current></xRayTube>
+    </incidentBeamPath>
+    <scan appendNumber="0" mode="Continuous" scanAxis="Gonio" status="Completed">
+      <header><startTimeStamp>2026-01-01T00:00:00</startTimeStamp><endTimeStamp>2026-01-01T01:00:00</endTimeStamp></header>
+      <dataPoints>
+        <positions axis="2Theta" unit="deg">
+          <startPosition>{start}</startPosition><endPosition>{end}</endPosition>
+        </positions>
+        <commonCountingTime unit="seconds">1.00</commonCountingTime>
+        <counts unit="counts">{counts}</counts>
+      </dataPoints>
+    </scan>
+  </xrdMeasurement>
+</xrdMeasurements>
+"""
+
+
+def write_xrdml(pattern: Pattern, path: Path) -> Path:
+    """Minimal PANalytical .xrdml (equally spaced 2θ), as the lab software exports."""
+    counts = " ".join(str(int(c)) for c in pattern.counts)
+    text = XRDML.format(name=pattern.name, start=pattern.two_theta[0], end=pattern.two_theta[-1], counts=counts)
+    path.write_text(text, encoding="utf-8")
+    return path

@@ -24,11 +24,16 @@ jobs:
       - run: uv run --frozen lint-imports
 
   test:
+    # GSAS-II comes from `xrdp setup` (official prebuilt binaries, no compiler), so the
+    # Rietveld and instrument-format tests run on every platform.
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
-    runs-on: ubuntu-latest
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python-version: ["3.12", "3.13"]
+    runs-on: ${{ matrix.os }}
+    env:
+      XRDP_HOME: ${{ github.workspace }}/.xrdp-home
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -36,25 +41,32 @@ jobs:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
       - run: uv sync --frozen --extra dev
+      - run: uv run --frozen xrdp setup --no-qualx --no-shortcut
       - run: uv run --frozen pytest -q
 
-  rietveld:
-    # GSAS-II is not on PyPI; build it from a pinned commit with gfortran.
-    runs-on: ubuntu-latest
+  installer:
+    # The one-line installers a non-programmer pastes, run against this checkout.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     env:
-      GSAS_COMMIT: 660e83b57ea361249c205fb2baf1729b7089a4ca
+      XRDP_SOURCE: ${{ github.workspace }}
+      XRDP_HOME: ${{ github.workspace }}/.xrdp-home
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.12"
-          enable-cache: true
-      - run: sudo apt-get update && sudo apt-get install -y gfortran
-      - run: uv sync --frozen --extra dev
-      - name: Build GSAS-II
+      - if: runner.os != 'Windows'
+        run: sh install.sh --no-qualx --no-shortcut
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          XRDP_SETUP_ARGS: --no-qualx --no-shortcut
+        run: ./install.ps1
+      - name: Analyse the demo data with the installed tool
+        shell: bash
         run: |
-          git clone https://github.com/AdvancedPhotonSource/GSAS-II "$RUNNER_TEMP/GSAS-II"
-          git -C "$RUNNER_TEMP/GSAS-II" checkout "$GSAS_COMMIT"
-          uv pip install "$RUNNER_TEMP/GSAS-II"
-      - run: uv run --frozen --no-sync python -c "import GSASII.GSASIIscriptable"
-      - run: uv run --frozen --no-sync pytest -q -m gsas
+          export PATH="$HOME/.local/bin:$PATH"
+          xrdp demo --out demo --xrdml
+          xrdp run demo
+          grep -q "Rietveld wR" demo/xrdp-results/summary.md

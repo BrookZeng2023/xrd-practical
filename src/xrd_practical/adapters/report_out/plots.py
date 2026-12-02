@@ -1,6 +1,6 @@
-"""Report-ready figures (PNG, 300 dpi) with matplotlib."""
+"""Report-ready figures (PNG, 300 dpi): boxed axes, Times New Roman, bold axis titles, italic symbols."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import matplotlib
@@ -8,99 +8,162 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
 
 from xrd_practical.domain.models import Pattern, PowderResult, ReferencePhase, ScanFit  # noqa: E402
 
 # Validated categorical order (blue, orange, aqua, yellow, magenta, green, violet, red); fixed, never cycled.
 SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
-INK, MUTED = "#0b0b0b", "#52514e"
+BLACK, GREY = "#000000", "#6b6b6b"
+X_LABEL = r"$\mathbfit{2\theta}$ (°)"
+Y_LABEL = "Intensity (counts)"
 
 
-def _style(ax: plt.Axes, ylabel: str = "Intensity (counts)") -> None:
-    ax.set_xlabel("2θ (°)")
-    ax.set_ylabel(ylabel)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    ax.tick_params(colors=MUTED)
-    ax.grid(axis="y", color="#e6e5e0", linewidth=0.6)
+def _times_available() -> bool:
+    return any(f.name == "Times New Roman" for f in font_manager.fontManager.ttflist)
+
+
+def _style() -> dict:
+    serif = ["Times New Roman", "Times", "STIXGeneral", "DejaVu Serif"]
+    math = (
+        {
+            "mathtext.fontset": "custom",
+            "mathtext.rm": "Times New Roman",
+            "mathtext.it": "Times New Roman:italic",
+            "mathtext.bf": "Times New Roman:bold",
+            "mathtext.bfit": "Times New Roman:italic:bold",
+            "mathtext.sf": "Times New Roman",
+            "mathtext.cal": "Times New Roman",
+            "mathtext.tt": "Times New Roman",
+        }
+        if _times_available()
+        else {"mathtext.fontset": "stix"}
+    )
+    return {
+        "font.family": "serif",
+        "font.serif": serif,
+        "font.size": 10,
+        **math,
+        "axes.edgecolor": BLACK,
+        "axes.linewidth": 1.0,
+        "axes.labelcolor": BLACK,
+        "axes.labelweight": "bold",
+        "axes.labelsize": 11,
+        "axes.spines.top": True,
+        "axes.spines.right": True,
+        "xtick.color": BLACK,
+        "ytick.color": BLACK,
+        "xtick.labelcolor": BLACK,
+        "ytick.labelcolor": BLACK,
+        "xtick.direction": "in",
+        "ytick.direction": "in",
+        "xtick.top": True,
+        "ytick.right": True,
+        "xtick.major.size": 4,
+        "ytick.major.size": 4,
+        "xtick.minor.visible": True,
+        "ytick.minor.visible": True,
+        "legend.frameon": False,
+        "legend.fontsize": 9,
+        "savefig.dpi": 300,
+        "savefig.bbox": "tight",
+    }
+
+
+def _label(ax: plt.Axes, text: str, headroom: float = 1.15) -> None:
+    """Top-left annotation; the y-range is stretched so the text never sits on a peak."""
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo, lo + (hi - lo) * headroom)
+    ax.text(0.03, 0.96, text, transform=ax.transAxes, va="top", ha="left", fontsize=9, color=BLACK)
 
 
 def plot_scan(fit: ScanFit, pattern: Pattern, path: Path) -> None:
-    fig, ax = plt.subplots(figsize=(5, 3.4), dpi=300)
-    x = np.linspace(pattern.two_theta.min(), pattern.two_theta.max(), 400)
-    sig = fit.fwhm / (2 * np.sqrt(2 * np.log(2)))
-    base = float(np.min(pattern.counts))
-    ax.plot(
-        x, base + fit.height * np.exp(-0.5 * ((x - fit.center) / sig) ** 2), color=SERIES[0], lw=2, label="Gaussian fit"
-    )
-    ax.plot(pattern.two_theta, pattern.counts, "o", ms=4, color=INK, label="Measured")
-    ax.axvspan(fit.center - fit.fwhm / 2, fit.center + fit.fwhm / 2, color=SERIES[0], alpha=0.08, lw=0)
-    ax.annotate(
-        f"2θ = {fit.center:.3f}°\nFWHM = {fit.fwhm:.3f}°",
-        xy=(0.02, 0.97),
-        xycoords="axes fraction",
-        va="top",
-        fontsize=8,
-        color=INK,
-    )
-    ax.set_title(pattern.name, fontsize=10, color=INK, loc="left")
-    _style(ax)
-    ax.legend(frameon=False, fontsize=8, loc="upper right")
-    fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
+    with plt.rc_context(_style()):
+        fig, ax = plt.subplots(figsize=(4.2, 3.2))
+        x = np.linspace(pattern.two_theta.min(), pattern.two_theta.max(), 400)
+        sig = fit.fwhm / (2 * np.sqrt(2 * np.log(2)))
+        base = float(np.min(pattern.counts))
+        ax.axvspan(fit.center - fit.fwhm / 2, fit.center + fit.fwhm / 2, color=SERIES[0], alpha=0.10, lw=0)
+        ax.plot(
+            x,
+            base + fit.height * np.exp(-0.5 * ((x - fit.center) / sig) ** 2),
+            color=SERIES[0],
+            lw=1.6,
+            label="Gaussian fit",
+        )
+        ax.plot(pattern.two_theta, pattern.counts, "o", ms=4.5, mfc="white", mec=BLACK, mew=1.0, label="Measured")
+        lines = [pattern.name, rf"$2\theta$ = {fit.center:.3f}°", f"FWHM = {fit.fwhm:.3f}°"]
+        if fit.a is not None and fit.a_err is not None:
+            lines.append(rf"$a$ = {fit.a:.4f} ± {fit.a_err:.4f} Å")
+        _label(ax, "\n".join(lines), headroom=1.2)
+        ax.set(xlabel=X_LABEL, ylabel=Y_LABEL)
+        ax.legend(loc="upper right")
+        fig.savefig(path)
+        plt.close(fig)
 
 
-def plot_powder(result: PowderResult, pattern: Pattern, refs: Sequence[ReferencePhase], path: Path) -> None:
-    """Pattern on top; one tick row per identified phase below (calculated positions)."""
-    names = [m.name for m in result.matches]
-    rows = max(len(names), 1)
+def _ticks(ax: plt.Axes, positions: Mapping[str, Sequence[float]], labels: Mapping[str, str]) -> None:
+    rows = len(positions)
+    for i, (name, xs) in enumerate(positions.items()):
+        ax.vlines(xs, rows - i - 0.8, rows - i - 0.2, color=SERIES[i % len(SERIES)], lw=1.2, label=labels[name])
+    ax.set_yticks([])
+    ax.set_ylim(0, max(rows, 1))
+    ax.tick_params(axis="y", which="both", left=False, right=False)
+
+
+def _with_ticks(rows: int, height: float) -> tuple[plt.Figure, plt.Axes, plt.Axes]:
     fig, (ax, tk) = plt.subplots(
         2,
         1,
-        figsize=(7, 3.6 + 0.25 * rows),
-        dpi=300,
+        figsize=(6.4, height + 0.22 * rows),
         sharex=True,
-        gridspec_kw={"height_ratios": [4, 0.35 * rows], "hspace": 0.05},
+        gridspec_kw={"height_ratios": [4, 0.3 * max(rows, 1)], "hspace": 0},
     )
-    ax.plot(pattern.two_theta, pattern.counts, color=INK, lw=0.8)
-    ax.set_title(pattern.name, fontsize=10, color=INK, loc="left")
-    _style(ax)
-    ax.set_xlabel("")
+    ax.tick_params(labelbottom=False)
+    return fig, ax, tk
+
+
+def plot_powder(result: PowderResult, pattern: Pattern, refs: Sequence[ReferencePhase], path: Path) -> None:
+    """Pattern on top; one tick row per identified phase (calculated Kα1 positions) below."""
     by_name = {r.name: r for r in refs}
-    for i, name in enumerate(names):
-        ref = by_name[name]
-        lo, hi = pattern.two_theta.min(), pattern.two_theta.max()
-        xs = [t for t in ref.two_theta if lo <= t <= hi]
-        tk.vlines(
-            xs,
-            rows - i - 0.8,
-            rows - i - 0.2,
-            color=SERIES[i % len(SERIES)],
-            lw=1.5,
-            label=name if name == ref.formula else f"{name} ({ref.formula})",
-        )
-    tk.set_yticks([])
-    tk.set_ylim(0, rows)
-    for side in ("top", "right", "left"):
-        tk.spines[side].set_visible(False)
-    tk.set_xlabel("2θ (°)")
-    if names:
-        ax.legend(*tk.get_legend_handles_labels(), frameon=False, fontsize=8, loc="upper right")
-    fig.savefig(path, bbox_inches="tight")
-    plt.close(fig)
+    lo, hi = float(pattern.two_theta.min()), float(pattern.two_theta.max())
+    pos = {m.name: [t for t in by_name[m.name].two_theta if lo <= t <= hi] for m in result.matches}
+    labels = {n: n if n == by_name[n].formula else f"{n} ({by_name[n].formula})" for n in pos}
+    with plt.rc_context(_style()):
+        fig, ax, tk = _with_ticks(len(pos), 3.4)
+        ax.plot(pattern.two_theta, pattern.counts, color=BLACK, lw=0.8)
+        ax.set_ylabel(Y_LABEL)
+        _label(ax, pattern.name, headroom=1.12)
+        _ticks(tk, pos, labels)
+        tk.set_xlabel(X_LABEL)
+        if pos:
+            ax.legend(*tk.get_legend_handles_labels(), loc="upper right")
+        fig.savefig(path)
+        plt.close(fig)
 
 
-def plot_rietveld(x: np.ndarray, yobs: np.ndarray, ycalc: np.ndarray, title: str, path: Path) -> None:
-    """Observed, calculated and difference curves of a Rietveld fit."""
-    fig, ax = plt.subplots(figsize=(7, 3.8), dpi=300)
-    ax.plot(x, yobs, "o", ms=1.2, color=INK, label="Observed")
-    ax.plot(x, ycalc, color=SERIES[0], lw=1, label="Calculated")
-    offset = float(np.min(yobs)) - 0.1 * float(np.ptp(yobs))
-    ax.plot(x, yobs - ycalc + offset, color=MUTED, lw=0.6, label="Difference")
-    ax.set_title(title, fontsize=10, color=INK, loc="left")
-    _style(ax)
-    ax.legend(frameon=False, fontsize=8, loc="upper right")
-    fig.tight_layout()
-    fig.savefig(path)
-    plt.close(fig)
+def plot_rietveld(
+    x: np.ndarray,
+    yobs: np.ndarray,
+    ycalc: np.ndarray,
+    reflections: Mapping[str, Sequence[float]],
+    title: str,
+    wr: float,
+    path: Path,
+) -> None:
+    """Observed (points), calculated (line), difference (below) and reflection ticks for each phase."""
+    with plt.rc_context(_style()):
+        fig, ax, tk = _with_ticks(len(reflections), 3.8)
+        ax.plot(x, yobs, "o", ms=1.4, mfc="none", mec=BLACK, mew=0.5, label="Observed")
+        ax.plot(x, ycalc, color=SERIES[0], lw=1.0, label="Calculated")
+        offset = float(np.min(yobs)) - 0.12 * float(np.ptp(yobs))
+        ax.plot(x, yobs - ycalc + offset, color=GREY, lw=0.7, label="Difference")
+        ax.set_ylabel(Y_LABEL)
+        _label(ax, f"{title}\n$R_\\mathrm{{wp}}$ = {wr:.2f}%", headroom=1.3)
+        _ticks(tk, reflections, {n: n for n in reflections})
+        handles, names = ax.get_legend_handles_labels()
+        extra = tk.get_legend_handles_labels()
+        ax.legend(handles + extra[0], names + extra[1], loc="upper right")
+        tk.set_xlabel(X_LABEL)
+        fig.savefig(path)
+        plt.close(fig)

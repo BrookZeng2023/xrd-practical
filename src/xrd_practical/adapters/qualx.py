@@ -1,23 +1,27 @@
 """Optional broad search of the COD database through the QualX3 command line (GPL; called, never linked)."""
 
+import os
 import re
 import shutil
 import subprocess
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from xrd_practical.adapters.setup import qualx as qualx_setup
 from xrd_practical.domain.models import Candidate
 
 MAC_APP = Path.home() / "Applications/qualx.app/Contents/MacOS/qualx"
+
 _CARD = re.compile(r"^\s*\[(\d+)\]\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*$")
 
 
 def find_qualx(explicit: str | None = None) -> Path:
-    for cand in (explicit, shutil.which("qualx"), str(MAC_APP)):
+    for cand in (explicit, str(qualx_setup.executable()), shutil.which("qualx"), str(MAC_APP)):
         if cand and Path(cand).is_file():
             return Path(cand)
     raise FileNotFoundError(
-        "QualX3 not found; install it from https://www.ba.ic.cnr.it/softwareic/qualx/ or pass --qualx PATH"
+        "QualX3 is not installed. Run `xrdp setup` once (or double-click the install script), then try again."
     )
 
 
@@ -43,7 +47,8 @@ class QualxSearch:
             "--contains-any",
             str(pattern_file),
         ]
-        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=self._timeout, check=False)
+        env = {**os.environ, "QT_QPA_PLATFORM": "offscreen"} if sys.platform.startswith("linux") else None
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=self._timeout, check=False, env=env)
         if proc.returncode != 0:
             raise RuntimeError(f"QualX3 exited with {proc.returncode}: {proc.stderr.strip()[-300:]}")
         return parse_cards(proc.stdout)

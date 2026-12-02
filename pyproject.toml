@@ -7,7 +7,7 @@ name = "xrd-practical"
 version = "0.1.0"
 description = "One-command analysis of a teaching XRD practical: single-crystal peak scans, phase identification, RIR and Rietveld quantification"
 readme = "README.md"
-requires-python = ">=3.11,<3.14"
+requires-python = ">=3.12,<3.14"
 license = {file = "LICENSE"}
 authors = [{name = "Xiaoxi Zeng"}]
 classifiers = [
@@ -17,12 +17,15 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Physics",
 ]
 dependencies = [
-  "numpy>=1.26",
+  "numpy>=2.2,<3",  # GSAS-II prebuilt binaries are built against numpy 2.2
   "scipy>=1.11",
   "lmfit>=1.3,<2",
   "pybaselines>=1.1,<2",
   "pymatgen>=2024.8.9",
   "matplotlib>=3.8",
+  "platformdirs>=4",
+  "pycifrw>=4.4",  # GSAS-II
+  "xmltodict>=0.13",  # GSAS-II Bruker .brml importer
 ]
 
 [project.optional-dependencies]
