@@ -1,103 +1,68 @@
 # xrd-practical
 
-One-command analysis of X-ray diffraction data for a teaching practical on alkali-halide
-crystals and powders (LiF, NaCl, KCl, RbCl). Drop the exported scans in a folder, run one
-command, and get peak positions, lattice parameters, phase identification, semi-quantitative
-(RIR) and Rietveld weight fractions, figures and tables.
+[English](README.en.md) | 中文
 
-It is a thin layer over established tools; it does not reimplement them.
+碱金属卤化物（LiF、NaCl、KCl、RbCl）XRD 实验的一键分析：数据放进文件夹，跑一条命令，出峰位、晶格常数、物相、RIR 与 Rietveld 质量分数、图和表。
 
-| Step | Done by |
-|---|---|
-| Reference patterns and I/Ic (RIR) from CIF | [pymatgen](https://pymatgen.org) `XRDCalculator` |
-| Background, peak search | [pybaselines](https://github.com/derb12/pybaselines) SNIP, `scipy.signal.find_peaks` |
-| Single-crystal peak-scan fit | [lmfit](https://lmfit.github.io/lmfit-py/) (Gaussian + linear background) |
-| Rietveld refinement, weight fractions | [GSAS-II](https://github.com/AdvancedPhotonSource/GSAS-II) scripting API (optional) |
-| Broad database search (optional) | [QualX3](https://www.ba.ic.cnr.it/softwareic/qualx/) + COD, called as an external program |
-
-## Install
-
-```bash
-uv sync                      # or: pip install -e .
+```mermaid
+flowchart LR
+    D[("数据文件夹<br/>.xy / .csv")] --> C{2θ 跨度}
+    C -- "< 10°" --> S["单晶峰扫描<br/>lmfit 拟合"]
+    C -- "≥ 10°" --> P["粉末图谱<br/>寻峰 + 物相匹配"]
+    S --> A["2θ · FWHM · a ± Δa"]
+    P --> R["RIR 半定量"]
+    P --> G["GSAS-II Rietveld"]
+    A & R & G --> O[("summary.md · CSV · JSON · PNG")]
 ```
 
-Rietveld refinement needs GSAS-II, which is not on PyPI and must be built with a Fortran compiler:
+## 快速开始
 
 ```bash
-brew install gcc             # macOS; Debian/Ubuntu: apt install gfortran
+uv sync
+xrdp demo --out demo-data          # 生成已知答案的模拟数据
+xrdp run demo-data --out results   # 一键分析
+```
+
+## 输出示例
+
+下图来自 `xrdp demo`：LiF:NaCl = 30:70 的模拟粉末，加一条 11 点的 LiF (002) 扫描。
+
+| 单晶峰扫描 → 晶格常数 | 物相鉴定 |
+|---|---|
+| ![峰拟合](docs/images/scan_fit.png) | ![物相](docs/images/phase_id.png) |
+
+![Rietveld 精修](docs/images/rietveld_fit.png)
+
+| 物相 | 真值 wt% | RIR wt% | Rietveld wt% |
+|---|---|---|---|
+| LiF | 30 | 27.1 | 31.3 ± 0.5 |
+| NaCl | 70 | 72.9 | 68.7 ± 0.5 |
+
+LiF (002)：2θ = 44.950°，a = 4.030 ± 0.026 Å。
+
+## 命令
+
+| 命令 | 作用 |
+|---|---|
+| `xrdp run <文件夹> --out <目录>` | 全部分析 |
+| `xrdp run … --no-rietveld` | 不用 GSAS-II |
+| `xrdp predict 4.03 204 --surface 001` | 预测 2θ 和偏角 |
+| `xrdp search a.xy Li Na K Rb F Cl` | QualX3 + COD 候选检索 |
+
+文件名带晶面（`LiF_002.xy`）时自动算晶格常数。
+
+## Rietveld 需要 GSAS-II
+
+```bash
+brew install gcc                    # Linux: apt install gfortran
 git clone https://github.com/AdvancedPhotonSource/GSAS-II
 uv pip install ./GSAS-II
 ```
 
-Without GSAS-II, run with `--no-rietveld`; everything else works.
+## 注意
 
-## Use
+- `cu_ka_lab.instprm` 是通用起始值，未针对具体仪器标定。
+- RIR 是半定量，误差约 ±10%（相对）。
+- 方法细节、参考结构来源、开发说明见 [English README](README.en.md)。
 
-```bash
-xrdp run data/ --out results/          # everything, one command
-xrdp run data/ --no-rietveld           # skip GSAS-II
-xrdp predict 4.03 204 --surface 001    # 2θ of LiF (204) and its tilt from (001)
-xrdp search sampleA.xy Li Na K Rb F Cl # QualX3 + COD candidates restricted to these elements
-xrdp demo --out demo-data/             # synthetic files with known answers
-```
-
-Input: two-column text (`.xy`, `.xye`, `.csv`, `.txt`, `.dat`; 2θ in degrees, counts). Header lines are
-skipped. Each file is classified by its 2θ span:
-
-- **< 10°: single-crystal peak scan.** Fitted for centre and FWHM. If the file name contains the
-  reflection (`LiF_002.xy`, `crystal-204.csv`), the cubic lattice parameter is reported with the error
-  from 2θ ± FWHM/2.
-- **≥ 10°: powder pattern.** Peaks are matched against the CIFs in `--refs`
-  (default: the bundled LiF, NaCl, KCl, RbCl and corundum). Matched phases are quantified by RIR
-  and, if GSAS-II is installed, by Rietveld refinement.
-
-Output folder:
-
-```
-summary.md          tables for every file, plus warnings (unexplained peaks, failed fits)
-scans.csv           peak scans: 2θ, error, FWHM, a ± error
-phases.csv          powder phases: match score, RIR wt%, Rietveld wt% ± σ, wR
-results.json        everything above, machine-readable
-figures/*.png       300 dpi plots of each scan and pattern with phase ticks
-rietveld/<file>/    GSAS-II project (.gpx), listing (.lst) and rietveld_fit.png
-```
-
-## Method notes and limits
-
-- **RIR.** I/Ic is computed, not looked up: strongest-line intensity per unit mass relative to corundum,
-  from the same structure-factor calculation. Each phase is quantified from its strongest line that has
-  no line of another identified phase within 1°, scaled to its 100 % line (generalised RIR). This is
-  semi-quantitative; expect about ±10 % relative. Texture and microabsorption are ignored.
-- **Rietveld.** Background (6-term Chebyshev), scale, cell, sample displacement and U, V, W are refined
-  in sequence. Atomic positions are fixed by symmetry in rock-salt structures; thermal parameters
-  are not refined.
-- **Instrument parameters.** `cu_ka_lab.instprm` is a generic lab Cu Kα1/Kα2 Bragg-Brentano starting
-  point, **not calibrated** for any specific diffractometer. For absolute peak widths or sizes, refine
-  it against a line-position/line-shape standard (Si, LaB6) measured on the same instrument.
-- **Peak scans** of about 11 points cannot support a pseudo-Voigt mixing parameter, so a Gaussian is used.
-- **Benchmark** (`tests/test_pipeline.py`): a synthetic 30:70 LiF:NaCl pattern with Kα2 and Poisson
-  noise gives Rietveld weight fractions within ±3 wt% and RIR within ±10 % relative; an 11-point
-  synthetic scan recovers 2θ within 0.05°.
-
-## Reference structures
-
-`src/xrd_practical/data/refs/*.cif` are generated by `scripts/make_refs.py` from standard
-room-temperature lattice constants (rock salt, Fm-3m; corundum, R-3c). Replace or add CIFs, for
-example from the [Crystallography Open Database](https://www.crystallography.net/cod/), and pass
-`--refs`. Every folder must include `corundum.cif`, the RIR reference.
-
-## Development
-
-```bash
-uv sync --extra dev
-uv run pytest            # GSAS-II test runs only if GSAS-II is installed (marker: gsas)
-uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run lint-imports
-```
-
-Layers (`domain` ← `adapters` ← `application` ← `interfaces`) are enforced by import-linter;
-`application` talks to adapters only through the protocols in `application/ports.py`.
-
-## Licence
-
-MIT, see [LICENSE](LICENSE). GSAS-II (Argonne open-source licence) and QualX3 (GPL-3.0) are separate
-programs that this package imports or invokes. Neither is redistributed here.
+MIT 许可。GSAS-II、QualX3 为独立程序，本仓库不分发。
