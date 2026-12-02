@@ -1,0 +1,15 @@
+#GSAS-II instprm, lab Bragg-Brentano Cu Ka1+Ka2. UNCALIBRATED starting values - refine U,V,W against a standard before trusting widths
+Type:PXC
+Lam1:1.5405
+Lam2:1.5443
+I(L2)/I(L1):0.5
+Zero:0.0
+Polariz.:0.7
+Azimuth:0.0
+U:2.0
+V:-2.0
+W:5.0
+X:0.0
+Y:0.0
+Z:0.0
+SH/L:0.002

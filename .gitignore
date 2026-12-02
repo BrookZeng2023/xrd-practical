@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+dist/
+build/
+out/
+*.gpx
+*.lst
+*.bak*
+.DS_Store
+.import_linter_cache/

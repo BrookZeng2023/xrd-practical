@@ -1,0 +1,60 @@
+name: ci
+
+"on":
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: uv lock --check
+      - run: uv sync --frozen --extra dev
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen mypy
+      - run: uv run --frozen lint-imports
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+      - run: uv sync --frozen --extra dev
+      - run: uv run --frozen pytest -q
+
+  rietveld:
+    # GSAS-II is not on PyPI; build it from a pinned commit with gfortran.
+    runs-on: ubuntu-latest
+    env:
+      GSAS_COMMIT: 660e83b57ea361249c205fb2baf1729b7089a4ca
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - run: sudo apt-get update && sudo apt-get install -y gfortran
+      - run: uv sync --frozen --extra dev
+      - name: Build GSAS-II
+        run: |
+          git clone https://github.com/AdvancedPhotonSource/GSAS-II "$RUNNER_TEMP/GSAS-II"
+          git -C "$RUNNER_TEMP/GSAS-II" checkout "$GSAS_COMMIT"
+          uv pip install "$RUNNER_TEMP/GSAS-II"
+      - run: uv run --frozen --no-sync python -c "import GSASII.GSASIIscriptable"
+      - run: uv run --frozen --no-sync pytest -q -m gsas

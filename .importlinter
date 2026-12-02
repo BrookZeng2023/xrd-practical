@@ -1,0 +1,19 @@
+[importlinter]
+root_package = xrd_practical
+
+[importlinter:contract:layers]
+name = four layers: interfaces > application > adapters > domain
+type = layers
+layers =
+    xrd_practical.interfaces
+    xrd_practical.application
+    xrd_practical.adapters
+    xrd_practical.domain
+
+[importlinter:contract:ports]
+name = application depends on ports, not concrete adapters
+type = forbidden
+source_modules =
+    xrd_practical.application
+forbidden_modules =
+    xrd_practical.adapters
