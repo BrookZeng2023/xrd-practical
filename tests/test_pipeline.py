@@ -53,13 +53,13 @@ def test_rietveld_recovers_weight_fractions(data: Path, tmp_path: Path) -> None:
     from xrd_practical.adapters.rietveld import GsasRefiner
 
     pattern = TextPatternReader().read(data / "mix.xy")
-    q, wr = GsasRefiner(DEFAULT_REFS, DEFAULT_REFS.parent / "cu_ka_lab.instprm").refine(
+    q, wr, gof = GsasRefiner(DEFAULT_REFS, DEFAULT_REFS.parent / "cu_ka_lab.instprm").refine(
         pattern, ["LiF", "NaCl"], tmp_path
     )
     wt = {x.phase: x.weight_percent for x in q}
     assert wt["LiF"] == pytest.approx(30, abs=3)
     assert wt["NaCl"] == pytest.approx(70, abs=3)
-    assert wr < 25
+    assert wr < 25 and gof is not None
 
 
 def test_cli_missing_input_exits_nonzero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

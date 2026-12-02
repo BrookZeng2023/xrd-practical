@@ -48,13 +48,3 @@ def test_qualx_card_parsing() -> None:
     out = "noise\n  [1010990] Lithium fluoride    | F Li   | F m -3 m\nFound 1 card(s):\n"
     (card,) = parse_cards(out)
     assert (card.card_id, card.formula, card.space_group) == ("1010990", "F Li", "F m -3 m")
-
-
-@pytest.mark.parametrize(
-    ("stem", "text"),
-    [("LiF_002", "LiF (002)"), ("mix_LiF30_NaCl70", "mix LiF$_{30}$ NaCl$_{70}$"), ("Al2O3", "Al$_{2}$O$_{3}$")],
-)
-def test_figure_text_has_no_underscores(stem: str, text: str) -> None:
-    from xrd_practical.adapters.report_out.plots import display_name
-
-    assert display_name(stem) == text

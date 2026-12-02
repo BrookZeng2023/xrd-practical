@@ -108,6 +108,9 @@ parameter if the file name has the reflection), otherwise a powder pattern (peak
 - **Reference structures** in `src/xrd_practical/data/refs/` come from `scripts/make_refs.py`
   (standard room-temperature lattice constants).
 
+The figure standard (sizes, fonts, axes, colours, the four Rietveld elements) is in
+[docs/figure-style.md](docs/figure-style.md), enforced by `tests/test_figure_style.py`.
+
 ## How the third-party programs are installed
 
 `xrdp setup` downloads official releases into a per-user folder (`XRDP_HOME` overrides it):

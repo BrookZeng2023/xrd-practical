@@ -84,6 +84,7 @@ def write_markdown(scans: Sequence[ScanFit], powders: Sequence[PowderResult], pa
             rvs = "" if q is None else f"{q.weight_percent:.1f}" + ("" if q.sigma is None else f" ± {q.sigma:.1f}")
             lines.append(f"| {m.name} | {m.score:.2f} | {rir.get(m.name, float('nan')):.1f} | {rvs} |")
         if p.rietveld_wr is not None:
-            lines.append(f"\nRietveld wR = {p.rietveld_wr:.2f} %")
+            gof = "" if p.rietveld_gof is None else f", GOF = {p.rietveld_gof:.2f}"
+            lines.append(f"\nRietveld wR = {p.rietveld_wr:.2f} %{gof}")
         lines += [f"\n> {n}" for n in p.notes] + [""]
     path.write_text("\n".join(lines), encoding="utf-8")

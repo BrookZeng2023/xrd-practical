@@ -36,7 +36,9 @@ def analyze_powder(
     result.rir = [Quantity(phase=k, weight_percent=v) for k, v in wt.items()]
     if refiner is not None and workdir is not None:
         try:
-            result.rietveld, result.rietveld_wr = refiner.refine(pattern, [m.name for m in matches], workdir)
+            result.rietveld, result.rietveld_wr, result.rietveld_gof = refiner.refine(
+                pattern, [m.name for m in matches], workdir
+            )
         except Exception as exc:  # report and keep the other results
             result.notes.append(f"Rietveld failed: {exc}")
     return result

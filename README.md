@@ -83,6 +83,8 @@ flowchart LR
 - RIR 是半定量，相对误差约 ±10%；Rietveld 更准。
 - 自带的参考结构只有 LiF、NaCl、KCl、RbCl 和刚玉。其他物质需要另外提供 CIF（见英文说明）。
 
+作图规范（尺寸、字号、坐标、配色、Rietveld 四要素）见 [docs/figure-style.md](docs/figure-style.md)，可在代码里用 `tests/test_figure_style.py` 自查。
+
 ## 引用
 
 本软件只负责把下面这些工具串起来。用到结果时，请引用对应的原始工作：

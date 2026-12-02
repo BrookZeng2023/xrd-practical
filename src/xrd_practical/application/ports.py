@@ -26,8 +26,10 @@ class ScanFitter(Protocol):
 
 
 class Refiner(Protocol):
-    def refine(self, pattern: Pattern, phases: Sequence[str], workdir: Path) -> tuple[list[Quantity], float]:
-        """Rietveld weight percentages and wR (%) for the named reference phases."""
+    def refine(
+        self, pattern: Pattern, phases: Sequence[str], workdir: Path
+    ) -> tuple[list[Quantity], float, float | None]:
+        """Rietveld weight percentages, wR (%) and GOF for the named reference phases."""
         ...
 
 

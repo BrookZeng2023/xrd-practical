@@ -76,6 +76,7 @@ class PowderResult:
     rir: list[Quantity]
     rietveld: list[Quantity] = field(default_factory=list)
     rietveld_wr: float | None = None
+    rietveld_gof: float | None = None
     notes: list[str] = field(default_factory=list)
 
 

@@ -27,7 +27,9 @@ class GsasRefiner:
         self._refs = refs_dir.resolve()
         self._instprm = instprm.resolve()
 
-    def refine(self, pattern: Pattern, phases: Sequence[str], workdir: Path) -> tuple[list[Quantity], float]:
+    def refine(
+        self, pattern: Pattern, phases: Sequence[str], workdir: Path
+    ) -> tuple[list[Quantity], float, float | None]:
         """Runs GSAS-II inside workdir (its Fortran scratch files land there), console output to gsas2.log."""
         workdir = workdir.resolve()
         workdir.mkdir(parents=True, exist_ok=True)
@@ -35,7 +37,9 @@ class GsasRefiner:
         with log, contextlib.redirect_stdout(log), contextlib.chdir(workdir):
             return self._refine(pattern, phases, workdir)
 
-    def _refine(self, pattern: Pattern, phases: Sequence[str], workdir: Path) -> tuple[list[Quantity], float]:
+    def _refine(
+        self, pattern: Pattern, phases: Sequence[str], workdir: Path
+    ) -> tuple[list[Quantity], float, float | None]:
         if not phases:
             raise ValueError("Rietveld needs at least one phase")
         g2 = load_gsas()
@@ -55,11 +59,13 @@ class GsasRefiner:
             phase.set_HAP_refinements({"Scale": True}, histograms=[hist])
         for step in STEPS:
             proj.do_refinements([step])
-        wr = float(hist.get_wR())
+        stats = hist.data["data"][0]
+        wr = float(stats["wR"])
+        gof = float(stats["wR"] / stats["wRmin"]) if stats.get("wRmin") else None
         x, yobs, ycalc = (np.asarray(hist.getdata(k)) for k in ("x", "yobs", "ycalc"))
         refl = {name: [float(t) for t in hist.reflections()[name]["RefList"][:, 5]] for name in phases}
-        plot_rietveld(x, yobs, ycalc, refl, pattern.name, wr, workdir / "rietveld_fit.png")
-        return _quantities(hist.ComputeMassFracs(), phases), wr
+        plot_rietveld(x, yobs, ycalc, refl, pattern.name, wr, workdir / "rietveld_fit.png", gof)
+        return _quantities(hist.ComputeMassFracs(), phases), wr, gof
 
 
 def _quantities(fracs: dict[str, tuple[float, float]], phases: Sequence[str]) -> list[Quantity]:
