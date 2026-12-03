@@ -93,3 +93,36 @@ def test_text_helpers() -> None:
 def test_powder_window_is_20_to_90() -> None:
     assert POWDER_RANGE == (20.0, 90.0)
     assert DEFAULT_REFS.is_dir()
+
+
+def _paper_format_profile() -> dict:
+    """The paper-format profile that owns figure geometry; skip when it is not on this machine."""
+    import json
+    import os
+
+    directory = os.environ.get("PAPER_FORMAT_PROFILES") or str(
+        Path.home() / "Brook/Repos/brook-infra/components/paper-format/profiles"
+    )
+    path = Path(directory) / "sfpc-base.json"
+    if not path.is_file():
+        import pytest
+
+        pytest.skip("paper-format profiles not available")
+    profile, seen = json.loads(path.read_text(encoding="utf-8")), set()
+    while "extends" in profile:
+        parent = profile.pop("extends")
+        assert parent not in seen
+        seen.add(parent)
+        with (Path(directory) / f"{parent}.json").open(encoding="utf-8") as fh:
+            profile = {**json.load(fh), **profile}
+    return profile
+
+
+def test_geometry_matches_the_paper_format_profile() -> None:
+    spec = _paper_format_profile()["figure"]["production"]
+    assert style.COLUMN_MM == spec["width_single_mm"]
+    assert style.PAGE_MM == spec["width_double_mm"]
+    assert spec["text_pt_min"] <= style.BASE_FONT_PT <= spec["text_pt_max"]
+    assert spec["text_pt_min"] <= style.LABEL_FONT_PT <= spec["text_pt_max"]
+    assert style.MIN_PRINTED_PT == spec["text_pt_min"]
+    assert style.DPI <= spec["dpi_max"]

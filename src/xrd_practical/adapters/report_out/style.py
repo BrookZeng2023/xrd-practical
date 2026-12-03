@@ -1,8 +1,11 @@
 """The figure standard, in code: one place for sizes, fonts, ticks and colours.
 
-Rules (see docs/figure-style.md) come from the IUCr Notes for Authors and the usual
-Rietveld plotting convention. Every figure in this package goes through `rc()`, so a
-change here changes all of them; `check()` guards the invariants in the tests.
+Rules (see docs/figure-style.md): geometry and type sizes follow the Nature Portfolio
+figure production spec, which is owned by `brook-infra/components/paper-format`
+(`profiles/sfpc-base.json`, block `figure.production`); the plotting conventions
+(full frame, inward ticks, palette) are the usual Rietveld practice. Every figure in
+this package goes through `rc()`, so a change here changes all of them; `check()`
+guards the invariants in the tests.
 """
 
 import matplotlib
@@ -10,11 +13,11 @@ from matplotlib import font_manager
 
 matplotlib.use("Agg")
 
-COLUMN_MM = 83.0  # single journal column (IUCr: ~80-83 mm)
-PAGE_MM = 175.0  # full page width
-BASE_FONT_PT = 9.0  # body text inside the axes
-LABEL_FONT_PT = 10.0  # axis titles
-MIN_PRINTED_PT = 6.0  # lettering must stay >= 1.2 mm after reduction to COLUMN_MM
+COLUMN_MM = 89.0  # Nature single column (figure.production.width_single_mm)
+PAGE_MM = 183.0  # Nature double column; a printed page may be narrower
+BASE_FONT_PT = 6.0  # figure text stays inside the 5-7 pt band at final size
+LABEL_FONT_PT = 7.0  # axis titles, at the top of that band
+MIN_PRINTED_PT = 5.0  # floor of the band; still >= 1.2 mm at COLUMN_MM
 LINE_PT = 0.8
 MARKER_PT = 3.0  # Rietveld observed points; ~1 mm across at COLUMN_MM
 DPI = 300
@@ -98,6 +101,9 @@ def check() -> None:
     assert rules["axes.labelweight"] == "bold"
     assert len(SERIES) == len(set(SERIES)) and len(SERIES) == 8
     assert MIN_PRINTED_PT >= 1.2 / 25.4 * 72, "printed lettering must reach 1.2 mm"
+    # Nature figure production spec: 89/183 mm and 5-7 pt figure text.
+    assert COLUMN_MM == 89.0 and PAGE_MM == 183.0, "figure widths follow the Nature spec"
+    assert 5.0 <= BASE_FONT_PT <= 7.0 and 5.0 <= LABEL_FONT_PT <= 7.0, "figure text stays in the 5-7 pt band"
 
 
 def pt_to_mm(points: float) -> float:
