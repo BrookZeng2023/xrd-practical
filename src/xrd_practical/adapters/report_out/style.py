@@ -36,14 +36,19 @@ def font_scale(width_mm: float) -> float:
     return width_mm / COLUMN_MM
 
 
-def _times() -> bool:
-    return any(f.name == "Times New Roman" for f in font_manager.fontManager.ttflist)
+SANS_FAMILIES = ("Arial", "Helvetica", "DejaVu Sans")  # Nature: consistent sans-serif, preferably Arial or Helvetica
+
+
+def _sans() -> bool:
+    names = {f.name for f in font_manager.fontManager.ttflist}
+    return any(n in names for n in SANS_FAMILIES)
 
 
 def _math() -> dict:
-    if not _times():
-        return {"mathtext.fontset": "stix"}
-    face = "Times New Roman"
+    if not _sans():
+        return {"mathtext.fontset": "dejavusans"}
+    names = {f.name for f in font_manager.fontManager.ttflist}
+    face = next(n for n in SANS_FAMILIES if n in names)
     return {
         "mathtext.fontset": "custom",
         "mathtext.rm": face,
@@ -58,8 +63,8 @@ def _math() -> dict:
 
 def rc() -> dict:
     return {
-        "font.family": "serif",
-        "font.serif": ["Times New Roman", "Times", "STIXGeneral", "DejaVu Serif"],
+        "font.family": "sans-serif",
+        "font.sans-serif": list(SANS_FAMILIES),
         "font.size": BASE_FONT_PT,
         **_math(),
         "axes.edgecolor": BLACK,
@@ -104,6 +109,7 @@ def check() -> None:
     # Nature figure production spec: 89/183 mm and 5-7 pt figure text.
     assert COLUMN_MM == 89.0 and PAGE_MM == 183.0, "figure widths follow the Nature spec"
     assert 5.0 <= BASE_FONT_PT <= 7.0 and 5.0 <= LABEL_FONT_PT <= 7.0, "figure text stays in the 5-7 pt band"
+    assert rules["font.family"] == "sans-serif", "Nature asks for a consistent sans-serif"
 
 
 def pt_to_mm(points: float) -> float:

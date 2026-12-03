@@ -21,6 +21,7 @@
 | 字高下限 | 5 pt（1.76 mm） | `MIN_PRINTED_PT` |
 | 线宽 | 0.8 pt | `LINE_PT` |
 | Rietveld 观测点 | 2.8 pt（≈1 mm） | `MARKER_PT` |
+| 字体 | Arial（退到 Helvetica、DejaVu Sans） | `SANS_FAMILIES` |
 | 分辨率 | 300 dpi PNG | `DPI` |
 
 图按最终印刷宽度生成，不靠后期缩放；字号是物理尺寸，只跟图的宽度挂钩。
@@ -34,7 +35,7 @@
 
 ## 文字
 
-- 英文用 Times New Roman（缺字体时退到 STIX，形状一致）。
+- 英文用 Arial（缺字体时依次退到 Helvetica、DejaVu Sans）。Nature 要求统一的无衬线字体。
 - 文件名不以原名出现：下划线改成空格，`LiF_002` 写成 LiF (002)，化学式计数用真下标，如 LiF₃₀ NaCl₇₀、Al₂O₃。
 - 图内不写图题；图题放图外（Markdown 表格或正文）。
 
