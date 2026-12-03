@@ -96,18 +96,18 @@ def test_powder_window_is_20_to_90() -> None:
 
 
 def _paper_format_profile() -> dict:
-    """The brook-format profile that owns figure geometry; skip when it is not on this machine."""
+    """The brook-format standard that owns figure geometry; skip when it is not on this machine."""
     import json
     import os
 
-    directory = os.environ.get("BROOK_FORMAT_PROFILES") or str(
-        Path.home() / "Brook/Repos/brook-infra/components/brook-format/profiles"
+    directory = os.environ.get("BROOK_FORMAT_STANDARDS") or str(
+        Path.home() / "Brook/Repos/brook-infra/components/brook-format/standards"
     )
     path = Path(directory) / "sfpc-base.json"
     if not path.is_file():
         import pytest
 
-        pytest.skip("brook-format profiles not available")
+        pytest.skip("brook-format standards not available")
     profile, seen = json.loads(path.read_text(encoding="utf-8")), set()
     while "extends" in profile:
         parent = profile.pop("extends")
