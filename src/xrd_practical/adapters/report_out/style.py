@@ -1,8 +1,8 @@
 """The figure standard, in code: one place for sizes, fonts, ticks and colours.
 
 Rules (see docs/figure-style.md): geometry and type sizes follow the Nature Portfolio
-figure production spec, which is owned by `brook-infra/components/paper-format`
-(`profiles/sfpc-base.json`, block `figure.production`); the plotting conventions
+figure production spec, which is owned by `brook-infra/components/documents/brook-format`
+(`standard.json`, block `figure.production`); the plotting conventions
 (full frame, inward ticks, palette) are the usual Rietveld practice. Every figure in
 this package goes through `rc()`, so a change here changes all of them; `check()`
 guards the invariants in the tests.

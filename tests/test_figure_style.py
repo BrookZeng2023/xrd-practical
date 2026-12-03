@@ -95,31 +95,24 @@ def test_powder_window_is_20_to_90() -> None:
     assert DEFAULT_REFS.is_dir()
 
 
-def _paper_format_profile() -> dict:
+def _paper_format_standard() -> dict:
     """The brook-format standard that owns figure geometry; skip when it is not on this machine."""
     import json
     import os
 
-    directory = os.environ.get("BROOK_FORMAT_STANDARDS") or str(
-        Path.home() / "Brook/Repos/brook-infra/components/brook-format/standards"
+    path = Path(
+        os.environ.get("BROOK_FORMAT_STANDARD")
+        or Path.home() / "Brook/Repos/brook-infra/components/documents/brook-format/standard.json"
     )
-    path = Path(directory) / "sfpc-base.json"
     if not path.is_file():
         import pytest
 
-        pytest.skip("brook-format standards not available")
-    profile, seen = json.loads(path.read_text(encoding="utf-8")), set()
-    while "extends" in profile:
-        parent = profile.pop("extends")
-        assert parent not in seen
-        seen.add(parent)
-        with (Path(directory) / f"{parent}.json").open(encoding="utf-8") as fh:
-            profile = {**json.load(fh), **profile}
-    return profile
+        pytest.skip("brook-format standard not available")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_geometry_matches_the_paper_format_profile() -> None:
-    spec = _paper_format_profile()["figure"]["production"]
+def test_geometry_matches_the_paper_format_standard() -> None:
+    spec = _paper_format_standard()["figure"]["production"]
     assert style.COLUMN_MM == spec["width_single_mm"]
     assert style.PAGE_MM == spec["width_double_mm"]
     assert spec["text_pt_min"] <= style.BASE_FONT_PT <= spec["text_pt_max"]
