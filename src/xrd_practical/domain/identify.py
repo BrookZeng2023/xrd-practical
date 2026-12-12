@@ -1,9 +1,10 @@
 """Search-match of observed peaks against calculated reference patterns. Pure functions."""
 
 from collections.abc import Sequence
+from math import isfinite
 
-from xrd_practical.domain.bragg import ka2_position
-from xrd_practical.domain.models import Peak, PhaseMatch, ReferencePhase
+from xrd_practical.domain.bragg import doublet_window, ka2_position
+from xrd_practical.domain.models import Peak, PhaseMatch, ReferencePhase, RirLine
 
 Line = tuple[float, float]  # (2θ, relative intensity 0-100)
 
@@ -56,27 +57,58 @@ def identify(
     return sorted(ok, key=lambda m: m.score, reverse=True)
 
 
+def _separated(t: float, peak: Peak, f: float, other: Peak | None, clearance: float | None) -> bool:
+    """One measured peak cannot count for two phases, even with a fixed clearance."""
+    if peak == other:
+        return False
+    if clearance is not None:
+        return abs(t - f) >= clearance
+    w, v = peak.fwhm, other.fwhm if other else None
+    if not (w and v and other and isfinite(w) and isfinite(v) and w > 0 and v > 0):
+        return abs(t - f) >= max(1.0, 3 * (w or 0), 3 * (v or 0))
+    for left, right in ((t, f), (peak.two_theta, other.two_theta)):
+        lo, hi = doublet_window(left, w)
+        start, end = doublet_window(right, v)
+        if lo <= end and start <= hi:
+            return False
+    return True
+
+
+def select_rir_line(
+    peaks: Sequence[Peak],
+    ref: ReferencePhase,
+    others: Sequence[ReferencePhase],
+    window: tuple[float, float],
+    tol: float = 0.2,
+    clearance: float | None = None,
+) -> RirLine | None:
+    """Pick the strongest resolved line and retain the actual inputs to quantification."""
+    foreign = [(f, _nearest(peaks, f, tol)) for r in others for f, _ in strong_lines(r, window, min_rel=5.0)]
+    for t, rel in sorted(strong_lines(ref, window), key=lambda line: -line[1]):
+        peak = _nearest(peaks, t, tol)
+        if peak is None or not all(_separated(t, peak, f, other, clearance) for f, other in foreign):
+            continue
+        if clearance is None and peak.fwhm:
+            lo, hi = doublet_window(peak.two_theta, peak.fwhm)
+            if lo < window[0] or hi > window[1]:
+                continue
+        hkl = ref.hkl[ref.two_theta.index(t)]
+        area = peak.doublet_area if clearance is None and peak.doublet_area is not None else _area(peak)
+        return RirLine(ref.name, hkl, t, peak, rel, ref.rir, area / (rel / 100))
+    return None
+
+
 def scaled_intensity(
     peaks: Sequence[Peak],
     ref: ReferencePhase,
     others: Sequence[ReferencePhase],
     window: tuple[float, float],
     tol: float = 0.2,
-    clearance: float = 1.0,
+    clearance: float | None = None,
 ) -> float:
-    """Observed intensity of the phase's 100 % line, inferred from its strongest line free of overlap.
-
-    Uses I_obs(hkl) / (I_rel(hkl) / 100) on the most intense reference line with no line of another
-    phase within `clearance` degrees (generalised RIR). Returns 0 if no such line is observed.
-    """
-    foreign = [t for r in others for t, _ in strong_lines(r, window, min_rel=5.0)]
-    for t, rel in sorted(strong_lines(ref, window), key=lambda line: -line[1]):
-        if any(abs(t - f) < clearance for f in foreign):
-            continue
-        peak = _nearest(peaks, t, tol)
-        if peak is not None:
-            return _area(peak) / (rel / 100)
-    return 0.0
+    """Equivalent strongest-line intensity. Explicit clearance selects legacy fixed-gap, height × width mode."""
+    line = select_rir_line(peaks, ref, others, window, tol, clearance)
+    return line.scaled_intensity if line else 0.0
 
 
 def unexplained(

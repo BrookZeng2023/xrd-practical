@@ -41,6 +41,10 @@ def test_run_without_rietveld(data: Path, tmp_path: Path) -> None:
     assert {m.name for m in powder.matches} == {"LiF", "NaCl"}
     rir = {q.phase: q.weight_percent for q in powder.rir}
     assert rir["LiF"] == pytest.approx(30, rel=0.10)
+    assert {line.phase for line in powder.rir_lines} == set(rir)
+    for line in powder.rir_lines:
+        assert line.relative_intensity == pytest.approx(100)
+        assert line.observed.doublet_area == pytest.approx(line.scaled_intensity)
     assert not any(n.startswith("unexplained") for n in powder.notes)
     for name in ("summary.md", "results.json", "scans.csv", "phases.csv", "figures/mix.png"):
         assert (tmp_path / name).exists()

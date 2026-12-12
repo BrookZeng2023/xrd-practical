@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from xrd_practical.application.ports import PeakFinder, Refiner
-from xrd_practical.domain.identify import identify, scaled_intensity, unexplained
+from xrd_practical.domain.identify import identify, select_rir_line, unexplained
 from xrd_practical.domain.models import Pattern, PowderResult, Quantity, ReferencePhase
 from xrd_practical.domain.quant import rir_weight_percent
 
@@ -27,13 +27,19 @@ def analyze_powder(
     extra = unexplained(peaks, found)
     if extra:
         result.notes.append("unexplained peaks at 2θ = " + ", ".join(f"{p.two_theta:.2f}" for p in extra))
-    intensity = {r.name: scaled_intensity(peaks, r, [o for o in found if o is not r], window) for r in found}
-    blocked = [k for k, v in intensity.items() if v <= 0]
+    blocked = []
+    for ref in found:
+        line = select_rir_line(peaks, ref, [r for r in found if r is not ref], window)
+        if line is None:
+            blocked.append(ref.name)
+        else:
+            result.rir_lines.append(line)
     if blocked:
-        result.notes.append(f"RIR used overlapped strongest lines: no clean line for {', '.join(blocked)}")
-        intensity = {m.name: m.observed_intensity for m in matches}
-    wt = rir_weight_percent(intensity, {r.name: r.rir for r in found})
-    result.rir = [Quantity(phase=k, weight_percent=v) for k, v in wt.items()]
+        result.notes.append(f"RIR unavailable: no isolated line for {', '.join(blocked)}")
+    else:
+        intensity = {line.phase: line.scaled_intensity for line in result.rir_lines}
+        wt = rir_weight_percent(intensity, {r.name: r.rir for r in found})
+        result.rir = [Quantity(phase=k, weight_percent=v) for k, v in wt.items()]
     if refiner is not None and workdir is not None:
         try:
             result.rietveld, result.rietveld_wr, result.rietveld_gof = refiner.refine(

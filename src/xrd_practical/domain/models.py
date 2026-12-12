@@ -23,6 +23,7 @@ class Peak:
     two_theta: float
     height: float
     fwhm: float | None = None
+    doublet_area: float | None = None
 
 
 @dataclass(frozen=True)
@@ -44,7 +45,7 @@ class PhaseMatch:
     matched: int
     expected: int
     strongest_two_theta: float
-    observed_intensity: float  # integrated (height x FWHM) of the observed strongest line
+    observed_intensity: float  # height x FWHM proxy for matching only
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,17 @@ class Quantity:
     sigma: float | None = None
 
 
+@dataclass(frozen=True)
+class RirLine:
+    phase: str
+    hkl: str
+    reference_two_theta: float
+    observed: Peak
+    relative_intensity: float
+    rir: float
+    scaled_intensity: float
+
+
 @dataclass
 class PowderResult:
     name: str
@@ -78,6 +90,7 @@ class PowderResult:
     rietveld_wr: float | None = None
     rietveld_gof: float | None = None
     notes: list[str] = field(default_factory=list)
+    rir_lines: list[RirLine] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

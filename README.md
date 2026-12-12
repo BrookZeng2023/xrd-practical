@@ -66,8 +66,8 @@ flowchart LR
 
 | 物相 | 真值 wt% | RIR 半定量 | Rietveld 精修 |
 |---|---|---|---|
-| LiF | 30 | 27.1 | 31.3 ± 0.5 |
-| NaCl | 70 | 72.9 | 68.7 ± 0.5 |
+| LiF | 30 | 31.4 | 31.3 ± 0.5 |
+| NaCl | 70 | 68.6 | 68.7 ± 0.5 |
 
 ```mermaid
 flowchart LR
@@ -80,7 +80,9 @@ flowchart LR
 ## 需要注意
 
 - 自带的仪器参数 `cu_ka_lab.instprm` 是通用起始值，没有针对某台仪器标定。
-- RIR 是半定量，相对误差约 ±10%；Rietveld 更准。
+- `xrdp search` 调用 QualX3 检索 COD 候选卡片，不读取 GUI 的质量分数。`xrdp run` 用 SciPy 寻峰、pymatgen 计算参考谱和相对刚玉的 I/Ic，独立做 RIR 半定量。GSAS-II 的 Rietveld 精修单独输出。
+- RIR 对扣背景后的 Cu Kα 双峰积分，从实测峰到预计 Kα₂ 两侧各留 1.5 倍实测半高全宽。按参考强度从高到低检查，跳过与其他相干扰线积分区间重叠的峰。邻峰宽度缺失时保守地保留至少 1° 间隔。任一相无独立峰时不输出整组 RIR 比例。
+- `summary.md` 和 `results.json` 的 `rir_lines` 记录实际选峰和校准输入。示例的误差只适用于该模拟，择优取向、微吸收与邻峰都可能影响真实样品。
 - 自带的参考结构只有 LiF、NaCl、KCl、RbCl 和刚玉。其他物质需要另外提供 CIF（见英文说明）。
 
 作图规范（尺寸、字号、坐标、配色、Rietveld 四要素）见 [docs/figure-style.md](docs/figure-style.md)，可在代码里用 `tests/test_figure_style.py` 自查。

@@ -54,3 +54,8 @@ def ka2_position(tth_ka1: float) -> float | None:
         return two_theta(d_from_two_theta(tth_ka1, CU_KA1), CU_KA2)
     except ValueError:
         return None
+
+
+def doublet_window(tth: float, fwhm: float) -> tuple[float, float]:
+    """Cu Kα integration bounds with a 1.5 FWHM margin on either side of the pair."""
+    return tth - 1.5 * fwhm, (ka2_position(tth) or tth) + 1.5 * fwhm

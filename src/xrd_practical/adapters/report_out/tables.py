@@ -82,7 +82,16 @@ def write_markdown(scans: Sequence[ScanFit], powders: Sequence[PowderResult], pa
         for m in p.matches:
             q = rv.get(m.name)
             rvs = "" if q is None else f"{q.weight_percent:.1f}" + ("" if q.sigma is None else f" ± {q.sigma:.1f}")
-            lines.append(f"| {m.name} | {m.score:.2f} | {rir.get(m.name, float('nan')):.1f} | {rvs} |")
+            estimate = f"{rir[m.name]:.1f}" if m.name in rir else "N/A"
+            lines.append(f"| {m.name} | {m.score:.2f} | {estimate} | {rvs} |")
+        if p.rir:
+            lines += ["", "RIR inputs (calculated references, width-based selection):", ""]
+            for line in p.rir_lines:
+                lines.append(
+                    f"- {line.phase} ({line.hkl}) at {line.observed.two_theta:.3f}°, "
+                    f"relative intensity {line.relative_intensity:.2f}%, "
+                    f"scaled intensity {line.scaled_intensity:.3f}, I/Ic {line.rir:.4f}"
+                )
         if p.rietveld_wr is not None:
             gof = "" if p.rietveld_gof is None else f", GOF = {p.rietveld_gof:.2f}"
             lines.append(f"\nRietveld wR = {p.rietveld_wr:.2f} %{gof}")

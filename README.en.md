@@ -65,8 +65,8 @@ From the bundled synthetic data (LiF:NaCl 30:70 plus an 11-point LiF (002) scan)
 
 | Phase | True wt% | RIR | Rietveld |
 |---|---|---|---|
-| LiF | 30 | 27.1 | 31.3 ± 0.5 |
-| NaCl | 70 | 72.9 | 68.7 ± 0.5 |
+| LiF | 30 | 31.4 | 31.3 ± 0.5 |
+| NaCl | 70 | 68.6 | 68.7 ± 0.5 |
 
 ```
 xrdp-results/
@@ -96,9 +96,16 @@ parameter if the file name has the reflection), otherwise a powder pattern (peak
 
 ## Method notes and limits
 
-- **RIR.** I/Ic is computed from the same structure-factor calculation (pymatgen), relative to corundum.
-  Each phase uses its strongest line with no line of another phase within 1°, scaled to its 100 % line
-  (generalised RIR). Semi-quantitative: about ±10 % relative. Texture and microabsorption are ignored.
+- **Search and quantification.** Only `xrdp search` calls QualX3 for COD candidates. `xrdp run` finds
+  peaks with SciPy and calculates reference lines and I/Ic relative to corundum with pymatgen.
+- **RIR.** The default screen uses the strongest isolated line per phase (relative intensity ≥15%).
+  Integrate the background-subtracted Cu Kα pair from 1.5 measured FWHM below the peak to
+  1.5 FWHM above the predicted Kα2 position. Reject truncated windows and windows overlapping
+  another phase's lines (≥5%) at either predicted or measured positions. Allow at least 1° clearance
+  when a neighbour's width is unknown. These are heuristics for Cu radiation. No mixture estimate
+  is reported if any matched phase lacks an isolated line. Scale each area to the 100% line, divide
+  by I/Ic and normalise. Inspect `summary.md` and `results.json` (`rir_lines`) for the actual inputs.
+  Texture and microabsorption are ignored. The synthetic benchmark does not bound real-data errors.
 - **Rietveld.** Background (6-term Chebyshev), phase scales, cell, sample displacement and U, V, W are
   refined in sequence. Rock-salt atomic positions are fixed by symmetry; thermal parameters are not refined.
 - **Instrument parameters.** `cu_ka_lab.instprm` is a generic Cu Kα1/Kα2 Bragg-Brentano starting point,
