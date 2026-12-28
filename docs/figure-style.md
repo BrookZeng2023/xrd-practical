@@ -2,7 +2,7 @@
 
 适用于本软件输出的全部图。目标是能直接放进实验报告或期刊，不需要再改。规则在代码里只有一处：`src/xrd_practical/adapters/report_out/style.py`；改那里，所有图一起变。
 
-**尺寸和字号的权威不在本仓库**：图的宽度、字号、面板标签服从 Nature Portfolio 制图规范，数值由 `~/Brook/Repos/brook-infra/components/documents/brook-format`（`standard.json` 的 `figure.production`）持有。本仓库的常量只是它的镜像，`tests/test_figure_style.py::test_geometry_matches_the_brook_format_standard` 会在两边不一致时报错。改尺寸先改 brook-format 的素材与 `distill.json`、重新蒸馏，再改这里。
+**尺寸和字号的权威不在本仓库**：图的宽度、字号、面板标签服从 Nature Portfolio 制图规范，数值由 `~/Brook/Repos/brook-infra/components/documents/brook-format`（`standard.json` 的 `figure.production`）持有。本仓库的常量只是它的镜像，`tests/test_figure_style.py::test_geometry_matches_the_paper_format_standard` 会在两边不一致时报错。改尺寸先改 brook-format 的素材与 `distill.json`、重新蒸馏，再改这里。
 
 ## 依据
 
