@@ -1,0 +1,6 @@
+#!/bin/sh
+# Tracked pre-commit hook: code-shape on the whole repo. --no-verify is a rule violation.
+CS="$HOME/bin/code-shape"
+[ -x "$CS" ] || CS="$(command -v code-shape)"
+[ -n "$CS" ] || { echo "pre-commit: code-shape not found (expected ~/bin/code-shape)" >&2; exit 1; }
+exec "$CS" check
